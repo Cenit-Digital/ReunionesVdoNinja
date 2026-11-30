@@ -5,9 +5,9 @@
   "description": "Imágenes de VDO.Ninja para reuniones.cenitdigital.es: shellcheck del parche y tests con node --test.",
   "commands": {
     "install": "",
-    "lint": "shellcheck src/web/parche-config.sh",
+    "lint": "shellcheck src/web/parche-config.sh scripts/ci/secrets.sh",
     "test": "node --test tests/*.test.mjs",
-    "mutate": "",
+    "mutate": "node scripts/ci/mutacion.mjs {{target}}",
     "build": ""
   },
   "paths": {
@@ -16,7 +16,11 @@
   },
   "mutation": {
     "threshold": 0.8,
-    "targets": []
+    "targets": [
+      "scripts/ci/alcance.mjs",
+      "src/web/parche-config.sh",
+      "src/web/nginx/default.conf"
+    ]
   },
   "rules": {
     "require_tests_to_close": false,

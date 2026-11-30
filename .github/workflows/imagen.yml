@@ -12,22 +12,16 @@ name: Imagen
 on:
   push:
     branches: [main]
-    paths:
-      - "src/**"
-      - "tests/**"
-      - ".github/workflows/imagen.yml"
   pull_request:
-    paths:
-      - "src/**"
-      - "tests/**"
-      - ".github/workflows/imagen.yml"
+  schedule:
+    - cron: '37 3 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: imagen-${{ github.ref }}
+  group: imagen-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   # Una publicación a medias no se cancela; las pruebas de un PR, sí.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -36,19 +30,36 @@ jobs:
     name: Tests del parche
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      modo: ${{ steps.alcance.outputs.modo }}
+      publicar: ${{ steps.publicacion.outputs.publicar }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version: "22"
           package-manager-cache: false
-      - run: node --test tests/*.test.mjs
+      - name: Seleccionar comprobaciones
+        id: alcance
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci/alcance.mjs seleccionar
+      - name: Determinar si corresponde publicar
+        id: publicacion
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci/alcance.mjs publicar
+      - if: steps.alcance.outputs.modo == 'full'
+        run: node --test tests/*.test.mjs
 
   imagen:
     name: Imagen ${{ matrix.nombre }}
     needs: tests
+    if: needs.tests.outputs.modo == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -202,8 +213,8 @@ jobs:
   # del job imagen y desde las mismas entradas fijadas (commit, checksum y digests) que ya se probaron y escanearon allí.
   publicar:
     name: Publicar ${{ matrix.nombre }}
-    needs: imagen
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [tests, imagen]
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.tests.outputs.publicar == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

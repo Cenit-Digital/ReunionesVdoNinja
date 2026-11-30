@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "smoke": ["tests/nginx-log.test.mjs"],
+  "sensitive": ["src/", "scripts/", "tests/humo-senal.mjs", "tests/fixtures/"],
+  "families": [
+    {
+      "name": "documentacion",
+      "paths": ["README.md", "docs/architecture.md", "docs/configuration.md", "docs/conventions.md", "docs/decisiones/0001-rediseno-arnes.md", "docs/decisiones/0002-resultados-piloto-y-ab.md", "docs/decisiones/0003-impeccable-sustituye-a-claude-design.md"],
+      "tests": ["tests/nginx-log.test.mjs"]
+    },
+    {"name": "logs", "paths": ["tests/nginx-log.test.mjs"], "tests": ["tests/nginx-log.test.mjs"]},
+    {"name": "parche", "paths": ["tests/parche-config.test.mjs"], "tests": ["tests/parche-config.test.mjs"]}
+  ]
+}
