@@ -27,6 +27,7 @@
   "project": [
     ".editorconfig", ".gitattributes", ".gitignore", ".github/CODEOWNERS", ".github/workflows/harness-ci.yml", ".github/workflows/imagen.yml",
     "LICENSE", "README.md", "docs/architecture.md", "docs/conventions.md",
+    ".github/workflows/ci-report.yml", ".harness/ci-report.mjs", "scripts/ci/",
     "features/", "src/", "tests/"
   ],
   "excluded": [

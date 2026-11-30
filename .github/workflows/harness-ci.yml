@@ -4,7 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '37 3 * * *'
   workflow_dispatch:
+
+concurrency:
+  group: harness-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -16,22 +22,58 @@ jobs:
   root-harness:
     name: Arnés raíz (init)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      modo: ${{ steps.alcance.outputs.modo }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: "22"
           package-manager-cache: false # sin caché automático: falla con "packageManager: pnpm" (ver pr-body.yml)
-      - run: node .harness/harness.mjs init
-      - name: Tests del script de propagación, del manifiesto, del comprobador del PR y de la puerta de diseño
+      - name: Seleccionar pruebas
+        id: alcance
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci/alcance.mjs seleccionar
+      - name: Buscar secretos en el árbol y los commits
+        env:
+          MODO: ${{ steps.alcance.outputs.modo }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/ci/secrets.sh "$MODO"
+      - name: Contratos del selector y del reportero
+        run: node --test scripts/ci/alcance.test.mjs .harness/test/ci-report.test.mjs
+      - name: Lint y pruebas afectadas
+        if: steps.alcance.outputs.modo == 'affected'
+        env:
+          PRUEBAS: ${{ steps.alcance.outputs.pruebas }}
+        run: |
+          shellcheck src/web/parche-config.sh scripts/ci/secrets.sh
+          node scripts/ci/alcance.mjs probar
+      - if: steps.alcance.outputs.modo == 'full'
+        run: node .harness/harness.mjs init
+      - if: steps.alcance.outputs.modo == 'full'
+        run: bin/harness mutate
+      - if: steps.alcance.outputs.modo == 'full'
+        name: Tests del script de propagación, del manifiesto, del comprobador del PR y de la puerta de diseño
         run: node --test .harness/test/upgrade.test.mjs .harness/test/pr-body.test.mjs .harness/test/impeccable-gate.test.mjs
 
   engine-tests:
+    needs: root-harness
+    if: needs.root-harness.outputs.modo == 'full'
+    timeout-minutes: 10
     name: Motor (tests)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: "22"
           package-manager-cache: false # sin caché automático: falla con "packageManager: pnpm" (ver pr-body.yml)
