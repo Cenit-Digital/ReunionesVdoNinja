@@ -14,3 +14,8 @@ Característica: Verificación de cambios para la sala de reuniones
     Dada una ejecución nocturna en main
     Cuando pasan los controles de las imágenes
     Entonces se omite la publicación en GHCR
+
+  Escenario: Fallo y recuperación de un control en main
+    Dado el resultado del arnés, de Imagen o de Diseño (Impeccable) en main
+    Cuando el control falla y después se recupera
+    Entonces el observador abre y cierra la incidencia de ese mismo workflow
