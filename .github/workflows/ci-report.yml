@@ -2,7 +2,7 @@ name: Incidencias de la CI de reuniones
 
 on:
   workflow_run:
-    workflows: [Harness CI, Imagen]
+    workflows: [Harness CI, Imagen, Diseño (Impeccable)]
     types: [completed]
     branches: [main]
 
