@@ -2,9 +2,9 @@
 # steveseguin/websocket_server (AGPL-3.0) en WebSocket plano por :8080; TLS lo termina Traefik delante (wss://…/wss).
 # Sin SERVER_CERT ni CERT_PATH el servidor sirve HTTP (su createServer cae a http.createServer), que es lo que se quiere.
 # Contrato con la infraestructura: UID 1000 (node), raíz de solo lectura, linux/amd64 y despliegue por digest.
-# Fuente fijada por commit y checksum: 5b65d419d17db58142591ff6881f9ae4e9d8ba7c. Base fijada por digest (Docker Hub, 22.23.3-alpine del 2026-09-23).
+# Fuente fijada por commit y checksum: 5b65d419d17db58142591ff6881f9ae4e9d8ba7c. Base fijada por digest (Docker Hub, 22.23.5-alpine del 2026-11-11).
 
-FROM docker.io/library/node:22.23.3-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 AS fuente
+FROM docker.io/library/node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS fuente
 WORKDIR /src
 ADD --checksum=sha256:fda2f8d99f63e7e07cf1a57731b19f3318e9d79f6fad3fbbedb997a7c4abb882 \
     https://github.com/steveseguin/websocket_server/archive/5b65d419d17db58142591ff6881f9ae4e9d8ba7c.tar.gz /src/wss.tar.gz
@@ -20,7 +20,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && cp -r node_modules/ws /final/node_modules/ws \
     && node -e "const d=require('/final/node_modules/ws/package.json').dependencies||{};if(Object.keys(d).length)process.exit(1)"
 
-FROM docker.io/library/node:22.23.3-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+FROM docker.io/library/node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 LABEL org.opencontainers.image.source="https://github.com/Cenit-Digital/ReunionesVdoNinja" \
       org.opencontainers.image.description="Señalización VDO.Ninja (vdoninja_advanced.js) para reuniones.cenitdigital.es" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
@@ -30,8 +30,9 @@ ENV NODE_ENV=production \
     PORT=8080 \
     NODE_OPTIONS="--require=/app/limites.cjs --max-old-space-size=160"
 # npm, npx y corepack no hacen falta para ejecutar el servidor: menos superficie y menos CVE que escanear.
-# musl, musl-utils y zlib con sus arreglos de Alpine (CVE-2026-107891 y CVE-2026-85091, HIGH) mientras la base no los traiga.
-RUN apk upgrade --no-cache musl musl-utils zlib \
+# busybox (CVE-2026-140044, arreglado en 1.37.0-r32) y openssl (CVE-2026-107494 y CVE-2026-124709, arreglados en 3.5.10-r0),
+# HIGH, con sus arreglos de Alpine mientras la base no los traiga. musl y zlib ya vienen arreglados en 22.23.5-alpine.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app

@@ -36,7 +36,7 @@ Si una versión nueva de VDO.Ninja mueve esas líneas, el parche **falla** y el 
 | Imagen | Base (fijada por digest) | Usuario | Puerto |
 | --- | --- | --- | --- |
 | `ghcr.io/cenit-digital/reuniones-web` | `nginxinc/nginx-unprivileged:1.30.6-alpine-slim` | 101 | 8080 |
-| `ghcr.io/cenit-digital/reuniones-senal` | `node:22.23.3-alpine` | 1000 | 8080 |
+| `ghcr.io/cenit-digital/reuniones-senal` | `node:22.23.5-alpine` | 1000 | 8080 |
 
 El workflow `.github/workflows/imagen.yml` funciona así:
 
