@@ -8,17 +8,23 @@ FROM docker.io/library/node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522
 WORKDIR /src
 ADD --checksum=sha256:fda2f8d99f63e7e07cf1a57731b19f3318e9d79f6fad3fbbedb997a7c4abb882 \
     https://github.com/steveseguin/websocket_server/archive/5b65d419d17db58142591ff6881f9ae4e9d8ba7c.tar.gz /src/wss.tar.gz
+# ws 8.23.0 (CVE-2026-140009, HIGH, en la 8.22.0 que fija el package-lock de upstream): tarball de npm con su checksum
+# (sha512 = la «integrity» del registro). Se quita cuando upstream suba ws en su package-lock.
+ADD --checksum=sha256:b8bd105a274ae9ca114f8c6ce4d9dbb0c764fe5118ba633c557e1703e297c587 \
+    https://registry.npmjs.org/ws/-/ws-8.23.0.tgz /src/ws.tgz
 RUN mkdir /app \
     && tar -xzf /src/wss.tar.gz -C /src --strip-components=1 \
     && cp /src/vdoninja_advanced.js /src/package.json /src/package-lock.json /src/LICENSE /app/
 WORKDIR /app
 # Lo que fija package-lock.json (con integridad), sin scripts de instalación. vdoninja_advanced.js solo carga `ws` (sin
 # dependencias propias); express, cors y el resto del árbol, que usan los otros servidores del repo, no pasan a la imagen final.
+# A la imagen final va ws 8.23.0 del tarball verificado, no la 8.22.0 del lock (por eso tampoco se copia package-lock.json).
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && mkdir /final /final/node_modules \
-    && cp vdoninja_advanced.js package.json package-lock.json LICENSE /final/ \
-    && cp -r node_modules/ws /final/node_modules/ws \
-    && node -e "const d=require('/final/node_modules/ws/package.json').dependencies||{};if(Object.keys(d).length)process.exit(1)"
+    && cp vdoninja_advanced.js package.json LICENSE /final/ \
+    && mkdir /final/node_modules/ws \
+    && tar -xzf /src/ws.tgz -C /final/node_modules/ws --strip-components=1 \
+    && node -e "const p=require('/final/node_modules/ws/package.json');if(p.version!=='8.23.0'||Object.keys(p.dependencies||{}).length)process.exit(1)"
 
 FROM docker.io/library/node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 LABEL org.opencontainers.image.source="https://github.com/Cenit-Digital/ReunionesVdoNinja" \
